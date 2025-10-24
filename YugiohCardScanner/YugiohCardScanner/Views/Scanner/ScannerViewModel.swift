@@ -8,10 +8,21 @@ final class ScannerViewModel {
     private let repository: CardRepository
 
     var isScanning = false
-    var detectedCards: [DetectedCard] = []
+    var detectedCards: [DetectedCard] = [] {
+        didSet {
+            // Auto-process new detections in real-time
+            if isScanning && !detectedCards.isEmpty {
+                processNewDetections()
+            }
+        }
+    }
     var scannedCards: [ScannedCardResult] = []
     var error: String?
     var cameraPermissionGranted = false
+    var showingSummary = false
+    var currentSessionCards: [ScannedCardResult] = [] // Cards added in current scan session
+
+    private var processedKeys = Set<String>() // Track what we've already processed
 
     init(repository: CardRepository) {
         self.repository = repository
@@ -47,25 +58,42 @@ final class ScannerViewModel {
             return
         }
 
+        // Start new scan session
         isScanning = true
         scannedCards.removeAll()
+        currentSessionCards.removeAll()
+        processedKeys.removeAll()
+        detectedCards.removeAll()
         error = nil
+        showingSummary = false
     }
 
-    func stopScanning() {
+    func finishScanning() {
+        // Stop scanning and show summary
         isScanning = false
+        currentSessionCards = scannedCards
+        showingSummary = true
     }
 
-    func processDetectedCards() {
+    func startNewScan() {
+        // Reset for a new scan session
+        showingSummary = false
+        startScanning()
+    }
+
+    private func processNewDetections() {
+        // Auto-process newly detected cards in real-time
         Task {
             for detectedCard in detectedCards {
                 // Create unique key for this detection
                 let detectionKey = "\(detectedCard.name ?? "")|\(detectedCard.setCode ?? "")"
 
-                // Skip if already processing or processed
-                if scannedCards.contains(where: { $0.detectionKey == detectionKey }) {
+                // Skip if already processed in this session
+                if processedKeys.contains(detectionKey) {
                     continue
                 }
+
+                processedKeys.insert(detectionKey)
 
                 // Add as processing
                 let result = ScannedCardResult(
@@ -75,7 +103,7 @@ final class ScannerViewModel {
                 )
                 scannedCards.append(result)
 
-                // Search for card in API
+                // Search for card in API (runs automatically!)
                 await searchAndSaveCard(detectedCard: detectedCard, result: result)
             }
         }
@@ -151,9 +179,17 @@ final class ScannerViewModel {
         }
     }
 
-    func clearResults() {
-        scannedCards.removeAll()
-        detectedCards.removeAll()
+    var successfulScansCount: Int {
+        scannedCards.filter {
+            if case .success = $0.status {
+                return true
+            }
+            return false
+        }.count
+    }
+
+    var totalDetectionsCount: Int {
+        scannedCards.count
     }
 }
 
