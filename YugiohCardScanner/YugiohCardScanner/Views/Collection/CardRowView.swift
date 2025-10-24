@@ -16,11 +16,29 @@ struct CardRowView: View {
                     .font(.headline)
                     .lineLimit(2)
 
-                if let rarity = card.rarity {
-                    Text(rarity)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    if let setName = card.setName {
+                        Text(setName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    if let rarity = card.rarity {
+                        Text("•")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Text(rarity)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+
+                Text(card.setCode)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fontWeight(.medium)
 
                 Spacer()
 
@@ -65,16 +83,20 @@ struct CardRowView: View {
 #Preview {
     List {
         CardRowView(card: Card(
-            id: "12345",
+            id: "46986414",
+            setCode: "LOB-EN005",
             name: "Dark Magician",
+            setName: "Legend of Blue Eyes White Dragon",
             rarity: "Ultra Rare",
             price: 15.99
         ))
 
         CardRowView(card: Card(
-            id: "67890",
+            id: "89631139",
+            setCode: "SDK-001",
             name: "Blue-Eyes White Dragon",
-            rarity: "Secret Rare",
+            setName: "Starter Deck: Kaiba",
+            rarity: "Ultra Rare",
             price: 45.50
         ))
     }

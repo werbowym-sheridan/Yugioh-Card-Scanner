@@ -59,14 +59,18 @@ final class ScannerViewModel {
     func processDetectedCards() {
         Task {
             for detectedCard in detectedCards {
+                // Create unique key for this detection
+                let detectionKey = "\(detectedCard.name ?? "")|\(detectedCard.setCode ?? "")"
+
                 // Skip if already processing or processed
-                if scannedCards.contains(where: { $0.detectedName == detectedCard.name }) {
+                if scannedCards.contains(where: { $0.detectionKey == detectionKey }) {
                     continue
                 }
 
                 // Add as processing
                 let result = ScannedCardResult(
                     detectedName: detectedCard.name,
+                    detectedSetCode: detectedCard.setCode,
                     status: .processing
                 )
                 scannedCards.append(result)
@@ -79,24 +83,38 @@ final class ScannerViewModel {
 
     private func searchAndSaveCard(detectedCard: DetectedCard, result: ScannedCardResult) async {
         do {
-            // Try exact match first
-            var cardDTO = try await apiService.searchCard(name: detectedCard.name)
+            // Need at least a name or set code to search
+            guard detectedCard.name != nil || detectedCard.setCode != nil else {
+                updateResult(result, status: .error("No card name or set code detected"))
+                return
+            }
 
-            // If no exact match, try fuzzy search
-            if cardDTO == nil {
-                let fuzzyResults = try await apiService.searchCardFuzzy(name: detectedCard.name)
-                cardDTO = fuzzyResults.first
+            var cardDTO: CardDTO?
+
+            // If we have a set code, we can be more precise
+            if let setCode = detectedCard.setCode {
+                // Check if this specific printing already exists
+                let exists = try await repository.cardExists(setCode: setCode)
+                if exists {
+                    updateResult(result, status: .alreadyExists(cardName: detectedCard.name ?? setCode))
+                    return
+                }
+            }
+
+            // Search by name if available
+            if let name = detectedCard.name {
+                // Try exact match first
+                cardDTO = try await apiService.searchCard(name: name)
+
+                // If no exact match, try fuzzy search
+                if cardDTO == nil {
+                    let fuzzyResults = try await apiService.searchCardFuzzy(name: name)
+                    cardDTO = fuzzyResults.first
+                }
             }
 
             guard let cardDTO = cardDTO else {
                 updateResult(result, status: .notFound)
-                return
-            }
-
-            // Check if card already exists in collection
-            let exists = try await repository.cardExists(id: String(cardDTO.id))
-            if exists {
-                updateResult(result, status: .alreadyExists(cardName: cardDTO.name))
                 return
             }
 
@@ -106,11 +124,21 @@ final class ScannerViewModel {
                 imageData = try? await apiService.downloadImage(from: imageURL)
             }
 
-            // Create and save card
-            let card = cardDTO.toCard(imageData: imageData)
+            // Create card with set code if available
+            guard let card = cardDTO.toCard(setCode: detectedCard.setCode, imageData: imageData) else {
+                if let setCode = detectedCard.setCode {
+                    updateResult(result, status: .error("Set code \(setCode) not found for this card"))
+                } else {
+                    updateResult(result, status: .error("Could not create card"))
+                }
+                return
+            }
+
+            // Save the card
             try await repository.save(card)
 
-            updateResult(result, status: .success(cardName: cardDTO.name))
+            let displayName = "\(card.name)\(card.setCode != "" ? " (\(card.setCode))" : "")"
+            updateResult(result, status: .success(cardName: displayName))
 
         } catch {
             updateResult(result, status: .error(error.localizedDescription))
@@ -133,8 +161,25 @@ final class ScannerViewModel {
 
 struct ScannedCardResult: Identifiable {
     let id = UUID()
-    let detectedName: String
+    let detectedName: String?
+    let detectedSetCode: String?
     var status: ScanStatus
+
+    var detectionKey: String {
+        "\(detectedName ?? "")|\(detectedSetCode ?? "")"
+    }
+
+    var displayText: String {
+        if let name = detectedName, let setCode = detectedSetCode {
+            return "\(name) (\(setCode))"
+        } else if let name = detectedName {
+            return name
+        } else if let setCode = detectedSetCode {
+            return setCode
+        } else {
+            return "Unknown"
+        }
+    }
 }
 
 enum ScanStatus {

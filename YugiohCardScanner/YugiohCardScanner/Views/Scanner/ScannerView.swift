@@ -157,7 +157,7 @@ struct ScanResultRow: View {
                 .font(.title3)
 
             VStack(alignment: .leading) {
-                Text(result.detectedName)
+                Text(result.displayText)
                     .font(.subheadline)
                     .fontWeight(.medium)
 

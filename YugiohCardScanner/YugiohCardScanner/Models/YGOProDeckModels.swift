@@ -67,19 +67,62 @@ struct CardPriceDTO: Codable {
 // MARK: - Mapping Extensions
 
 extension CardDTO {
-    /// Convert API DTO to domain Card model
-    func toCard(imageData: Data? = nil) -> Card {
-        // Get the first set's rarity and price, or use defaults
-        let rarity = cardSets?.first?.setRarity
-        let price = cardPrices.first?.tcgplayerPrice.flatMap { Double($0) } ?? 0.0
+    /// Convert API DTO to domain Card model with specific set code
+    /// - Parameters:
+    ///   - setCode: The set code to match (e.g., "LOB-EN005"). If nil, uses first set.
+    ///   - imageData: Optional image data for the card
+    /// - Returns: Card model with data from the matching set, or nil if set code not found
+    func toCard(setCode: String?, imageData: Data? = nil) -> Card? {
+        guard let cardSets = cardSets, !cardSets.isEmpty else {
+            // No sets available - can't create card without set code
+            return nil
+        }
 
+        // If we have a set code, find the exact matching printing
+        if let setCode = setCode {
+            guard let matchingSet = cardSets.first(where: {
+                $0.setCode.caseInsensitiveCompare(setCode) == .orderedSame
+            }) else {
+                // Set code provided but not found in this card's sets
+                return nil
+            }
+
+            return Card(
+                id: String(id),
+                setCode: matchingSet.setCode,
+                name: name,
+                setName: matchingSet.setName,
+                rarity: matchingSet.setRarity,
+                price: Double(matchingSet.setPrice) ?? 0.0,
+                imageData: imageData
+            )
+        }
+
+        // No set code provided - use first set as fallback
+        let firstSet = cardSets[0]
         return Card(
             id: String(id),
+            setCode: firstSet.setCode,
             name: name,
-            rarity: rarity,
-            price: price,
+            setName: firstSet.setName,
+            rarity: firstSet.setRarity,
+            price: Double(firstSet.setPrice) ?? 0.0,
             imageData: imageData
         )
+    }
+
+    /// Get all available printings of this card
+    var allPrintings: [CardPrinting] {
+        guard let cardSets = cardSets else { return [] }
+
+        return cardSets.map { set in
+            CardPrinting(
+                setCode: set.setCode,
+                setName: set.setName,
+                rarity: set.setRarity,
+                price: Double(set.setPrice) ?? 0.0
+            )
+        }
     }
 
     /// Get the best available price from all marketplaces
@@ -97,4 +140,13 @@ extension CardDTO {
 
         return allPrices.isEmpty ? nil : allPrices.min()
     }
+}
+
+// MARK: - Card Printing Model
+
+struct CardPrinting {
+    let setCode: String
+    let setName: String
+    let rarity: String
+    let price: Double
 }

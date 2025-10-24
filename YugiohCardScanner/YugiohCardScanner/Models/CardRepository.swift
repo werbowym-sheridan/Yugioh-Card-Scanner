@@ -6,7 +6,7 @@ protocol CardRepository {
     func fetchSorted(by sortOption: CardSortOption) async throws -> [Card]
     func save(_ card: Card) async throws
     func delete(_ card: Card) async throws
-    func cardExists(id: String) async throws -> Bool
+    func cardExists(setCode: String) async throws -> Bool
 }
 
 enum CardSortOption {

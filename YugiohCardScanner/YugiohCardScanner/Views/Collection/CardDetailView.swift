@@ -19,6 +19,12 @@ struct CardDetailView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         detailRow(label: "Name", value: card.name)
 
+                        detailRow(label: "Set Code", value: card.setCode)
+
+                        if let setName = card.setName {
+                            detailRow(label: "Set", value: setName)
+                        }
+
                         if let rarity = card.rarity {
                             detailRow(label: "Rarity", value: rarity)
                         }
@@ -96,7 +102,9 @@ struct CardDetailView: View {
 #Preview {
     CardDetailView(card: Card(
         id: "46986414",
+        setCode: "LOB-EN005",
         name: "Dark Magician",
+        setName: "Legend of Blue Eyes White Dragon",
         rarity: "Ultra Rare",
         price: 15.99
     ))

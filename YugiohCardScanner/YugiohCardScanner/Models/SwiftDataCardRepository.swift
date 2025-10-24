@@ -45,9 +45,9 @@ final class SwiftDataCardRepository: CardRepository {
         try modelContext.save()
     }
 
-    func cardExists(id: String) async throws -> Bool {
+    func cardExists(setCode: String) async throws -> Bool {
         var descriptor = FetchDescriptor<Card>(
-            predicate: #Predicate { $0.id == id }
+            predicate: #Predicate { $0.setCode == setCode }
         )
         descriptor.fetchLimit = 1
 
