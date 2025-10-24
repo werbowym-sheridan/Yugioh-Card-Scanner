@@ -4,10 +4,13 @@ An iOS app that uses your device's camera to scan Yu-Gi-Oh! cards, fetch their d
 
 ## Features
 
+- **Set Code Detection**: Advanced OCR automatically detects both card names AND set codes (e.g., LOB-EN005)
+- **Exact Printing Identification**: Correctly identifies specific card printings with accurate prices and rarities
 - **Smart Card Scanning**: Use your camera to detect and scan multiple cards at once using Vision framework OCR
 - **Automatic Card Recognition**: Fuzzy name matching to find cards even with partial text detection
-- **Collection Management**: Store and organize your scanned cards locally
-- **Price Tracking**: View individual card prices and total collection value
+- **Multiple Printings Support**: Store the same card from different sets with unique pricing for each
+- **Collection Management**: Store and organize your scanned cards locally by specific printing
+- **Price Tracking**: View individual card prices (accurate per printing) and total collection value
 - **Flexible Sorting**: Sort your collection by date, price, or name
 - **Offline Storage**: All cards stored locally using SwiftData
 
@@ -63,6 +66,35 @@ YugiohCardScanner/
 - **Vision**: OCR text recognition on cards
 - **Async/Await**: Structured concurrency
 - **URLSession**: Network requests
+
+## How Set Code Detection Works
+
+The app uses advanced regex pattern matching to detect Yu-Gi-Oh! set codes from the camera feed:
+
+### Set Code Patterns
+Set codes follow these formats:
+- `LOB-EN005` (Legend of Blue Eyes White Dragon)
+- `SDK-001` (Starter Deck: Kaiba)
+- `YGLD-ENA03` (Yugi's Legendary Decks)
+- `MAGO-EN031` (Maximum Gold)
+
+### Detection Process
+1. **OCR Scanning**: Vision framework extracts all text from camera feed
+2. **Pattern Matching**: Regex identifies set codes vs. card names
+3. **Smart Pairing**: Automatically pairs detected names with set codes
+4. **API Matching**: Finds exact printing in YGOProdeck database
+5. **Accurate Storage**: Saves card with correct price/rarity for that specific printing
+
+### Why This Matters
+The same card name can have vastly different values:
+
+| Card | Set Code | Rarity | Price |
+|------|----------|--------|-------|
+| Dark Magician | LOB-EN005 | Ultra Rare | $200+ |
+| Dark Magician | SDK-001 | Ultra Rare | $15-30 |
+| Dark Magician | YGLD-ENA03 | Common | $2-5 |
+
+Without set code detection, the app would incorrectly price all "Dark Magician" cards the same!
 
 ## API
 
